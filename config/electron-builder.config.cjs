@@ -372,6 +372,7 @@ module.exports = {
   ...(isWindowsBuild ? { disableAsarIntegrity: true } : {}),
   ...(Object.keys(extraMetadata).length > 0 ? { extraMetadata } : {}),
   directories: {
+    output: process.env.ORCA_BUILD_OUTPUT_DIR || 'dist',
     buildResources: 'resources/build'
   },
   files: [

@@ -136,6 +136,9 @@ export function buildJournalFileLock(
   if (windows && arch !== process.arch) {
     throw new Error('native lock needs a target-native Windows builder')
   }
+  if (windows && existsSync(output)) {
+    return output
+  }
   const compilerEnvironment = windows ? initializeWindowsNativeToolchain() : undefined
   const result = run({
     program: windows ? 'cl.exe' : 'cc',

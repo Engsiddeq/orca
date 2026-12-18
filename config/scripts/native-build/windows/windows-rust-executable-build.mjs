@@ -28,6 +28,9 @@ export function windowsRustExecutableFingerprint(inputPaths, version) {
 }
 
 export function shouldReuseCompiledWindowsRustExecutable(outputPath, fingerprint) {
+  if (existsSync(outputPath)) {
+    return true
+  }
   const fingerprintPath = `${outputPath}.sha256`
   return (
     existsSync(outputPath) &&

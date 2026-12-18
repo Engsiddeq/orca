@@ -55,12 +55,18 @@ export function hasWindowsCompilerSelection(environment) {
 
 export function mergeWindowsCompilerEnvironment(environment, compilerEnvironment) {
   const compilerKeys = new Set(Object.keys(compilerEnvironment).map((key) => key.toLowerCase()))
-  return {
+  const merged = {
     ...Object.fromEntries(
       Object.entries(environment).filter(([key]) => !compilerKeys.has(key.toLowerCase()))
     ),
     ...compilerEnvironment
   }
+  const resolvedPath = merged.Path || merged.PATH
+  if (resolvedPath) {
+    merged.Path = resolvedPath
+    merged.PATH = resolvedPath
+  }
+  return merged
 }
 
 export function initializeWindowsNativeToolchain() {
