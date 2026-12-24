@@ -29,7 +29,8 @@ const SERVERS_KEY: Record<McpFileAgent, string> = {
   grok: 'mcp_servers',
   cursor: 'mcpServers',
   droid: 'mcpServers',
-  antigravity: 'mcpServers'
+  antigravity: 'mcpServers',
+  gemini: 'mcpServers'
 }
 
 export type McpAgentFileEdit = {

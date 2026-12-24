@@ -330,6 +330,42 @@ describe("Orca's servers in agents' own MCP files", () => {
     expect(existsSync(path)).toBe(false)
   })
 
+  it('manages entries in Gemini CLI’s settings.json and cleans up on withdrawal', async () => {
+    const { homeDir, folder } = await setUp()
+    const path = join(homeDir, '.gemini', 'settings.json')
+    mkdirSync(dirname(path), { recursive: true })
+    const userSettings = {
+      security: { auth: { selectedType: 'oauth-personal' } },
+      mcpServers: {
+        mcpmux: { type: 'http', url: 'http://localhost:45818/mcp' }
+      }
+    }
+    writeFileSync(path, JSON.stringify(userSettings, null, 2))
+
+    const app = instance(folder, homeDir, join(homeDir, 'orca'))
+    await setMcpAgentFileAllowed('gemini', true, folder)
+    await syncMcpAgentFiles(app)
+
+    const updated = JSON.parse(read(path))
+    expect(updated.security).toEqual(userSettings.security)
+    expect(updated.mcpServers.mcpmux).toEqual(userSettings.mcpServers.mcpmux)
+    const [postgresName] = serverKeys(updated, 'postgres')
+    expect(postgresName).toBeDefined()
+    expect(updated.mcpServers[postgresName]).toEqual({
+      command: join(homeDir, 'orca', 'bin', 'orca'),
+      args: ['mcp', 'connect', expect.any(String), '--agent', 'gemini'],
+      env: { ORCA_USER_DATA_PATH: join(homeDir, 'orca') }
+    })
+
+    await setMcpAgentFileAllowed('gemini', false, folder)
+    await syncMcpAgentFiles(app)
+
+    const cleaned = JSON.parse(read(path))
+    expect(cleaned.security).toEqual(userSettings.security)
+    expect(cleaned.mcpServers.mcpmux).toEqual(userSettings.mcpServers.mcpmux)
+    expect(serverKeys(cleaned, 'postgres')).toHaveLength(0)
+  })
+
   it('renames entries an earlier Orca wrote under the plain server name on the next sync', async () => {
     const { homeDir, folder, paths } = await setUp()
     const app = instance(folder, homeDir, join(homeDir, 'orca'))

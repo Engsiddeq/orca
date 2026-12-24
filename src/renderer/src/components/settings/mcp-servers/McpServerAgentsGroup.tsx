@@ -29,7 +29,8 @@ const AGENT_FILES: Record<McpFileAgent, string> = {
   grok: '~/.grok/config.toml',
   cursor: '~/.cursor/mcp.json',
   droid: '~/.factory/mcp.json',
-  antigravity: '~/.gemini/config/mcp_config.json'
+  antigravity: '~/.gemini/config/mcp_config.json',
+  gemini: '~/.gemini/settings.json'
 }
 
 /** The consent's answer; `settle` runs however it ends, so the waiting switch lets go. */
