@@ -118,7 +118,8 @@ describe('SharedMcpProcesses', () => {
     processes.close()
     http.closeAllConnections()
     await new Promise((resolve) => http.close(resolve))
-    rmSync(dir, { recursive: true, force: true })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 })
   })
 
   async function connect(): Promise<{ client: Client; transport: StreamableHTTPClientTransport }> {

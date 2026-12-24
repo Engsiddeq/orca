@@ -366,6 +366,39 @@ describe("Orca's servers in agents' own MCP files", () => {
     expect(serverKeys(cleaned, 'postgres')).toHaveLength(0)
   })
 
+  it('preserves Gemini CLI settings.json backup across repeated bridge syncs', async () => {
+    const { homeDir, folder } = await setUp()
+    const path = join(homeDir, '.gemini', 'settings.json')
+    mkdirSync(dirname(path), { recursive: true })
+    const userSettings = {
+      security: { auth: { selectedType: 'oauth-personal' } },
+      mcpServers: {
+        mcpmux: { type: 'http', url: 'http://localhost:45818/mcp' }
+      }
+    }
+    const originalText = JSON.stringify(userSettings, null, 2)
+    writeFileSync(path, originalText)
+
+    const app = instance(folder, homeDir, join(homeDir, 'orca'))
+    await setMcpAgentFileAllowed('gemini', true, folder)
+    await syncMcpAgentFiles(app)
+
+    expect(existsSync(`${path}.bak`)).toBe(true)
+    expect(read(`${path}.bak`)).toBe(originalText)
+
+    await addMcpServers(
+      [{ name: 'redis', command: 'npx', args: ['-y', 'redis-mcp'] }],
+      { nameGiven: true },
+      folder
+    )
+    await syncMcpAgentFiles(app)
+
+    expect(read(`${path}.bak`)).toBe(originalText)
+    const updated = JSON.parse(read(path))
+    expect(serverKeys(updated, 'postgres')).toHaveLength(1)
+    expect(serverKeys(updated, 'redis')).toHaveLength(1)
+  })
+
   it('renames entries an earlier Orca wrote under the plain server name on the next sync', async () => {
     const { homeDir, folder, paths } = await setUp()
     const app = instance(folder, homeDir, join(homeDir, 'orca'))

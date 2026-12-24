@@ -6,6 +6,7 @@ import {
   savedChatPermissionMode,
   type NativeChatAgent
 } from './agent-chat-permission-support'
+import { switchedChatPermissionMode } from './agent-chat-switch-permission'
 
 const ALL_CHOICES = [
   'ask',
@@ -58,5 +59,103 @@ describe('savedChatPermissionMode', () => {
 
     expect(agentsWithModes).toHaveLength(23)
     expect(agentsWithoutModes).toEqual(['pi', 'aug'])
+  })
+})
+
+describe('switchedChatPermissionMode for Gemini', () => {
+  it('maps permission modes when switching to Gemini', () => {
+    // Current mode is 'ask' -> 'ask'
+    expect(
+      switchedChatPermissionMode('gemini', undefined, { provider: 'claude', permissionMode: 'ask' })
+    ).toBe('ask')
+
+    // Current mode is 'auto' (unsupported by Gemini ACP) -> falls back to 'ask'
+    expect(
+      switchedChatPermissionMode('gemini', undefined, { provider: 'claude', permissionMode: 'auto' })
+    ).toBe('ask')
+
+    // Current mode is 'accept-edits' (unsupported by Gemini ACP) -> falls back to 'ask'
+    expect(
+      switchedChatPermissionMode('gemini', undefined, {
+        provider: 'claude',
+        permissionMode: 'accept-edits'
+      })
+    ).toBe('ask')
+
+    // Current mode is 'full-access' -> preserved as 'full-access'
+    expect(
+      switchedChatPermissionMode('gemini', undefined, {
+        provider: 'claude',
+        permissionMode: 'full-access'
+      })
+    ).toBe('full-access')
+
+    // Current mode is 'own' -> preserved as 'own'
+    expect(
+      switchedChatPermissionMode('gemini', undefined, { provider: 'claude', permissionMode: 'own' })
+    ).toBe('own')
+  })
+
+  it('respects picked permission modes when switching to Gemini if compatible', () => {
+    // Picking 'ask' when current is 'full-access' (narrowing) -> 'ask'
+    expect(
+      switchedChatPermissionMode('gemini', 'ask', {
+        provider: 'claude',
+        permissionMode: 'full-access'
+      })
+    ).toBe('ask')
+
+    // Picking 'full-access' when current is 'full-access' -> 'full-access'
+    expect(
+      switchedChatPermissionMode('gemini', 'full-access', {
+        provider: 'claude',
+        permissionMode: 'full-access'
+      })
+    ).toBe('full-access')
+
+    // Picking 'auto' when switching to Gemini (unsupported) -> falls back to compatible current mode
+    expect(
+      switchedChatPermissionMode('gemini', 'auto', {
+        provider: 'claude',
+        permissionMode: 'full-access'
+      })
+    ).toBe('full-access')
+
+    expect(
+      switchedChatPermissionMode('gemini', 'auto', {
+        provider: 'claude',
+        permissionMode: 'ask'
+      })
+    ).toBe('ask')
+  })
+
+  it('maps permission modes when switching from Gemini to other agents', () => {
+    // Gemini 'full-access' switches to Claude 'full-access'
+    expect(
+      switchedChatPermissionMode('claude', undefined, {
+        provider: 'gemini',
+        permissionMode: 'full-access'
+      })
+    ).toBe('full-access')
+
+    // Gemini 'ask' switches to Claude 'ask'
+    expect(
+      switchedChatPermissionMode('claude', undefined, {
+        provider: 'gemini',
+        permissionMode: 'ask'
+      })
+    ).toBe('ask')
+  })
+
+  it('honors configured agent permission overrides when switching to Gemini', () => {
+    // Configured cap of 'ask' with agentOverride caps current 'full-access' to 'ask'
+    expect(
+      switchedChatPermissionMode(
+        'gemini',
+        undefined,
+        { provider: 'claude', permissionMode: 'full-access' },
+        { mode: 'ask', agentOverride: true }
+      )
+    ).toBe('ask')
   })
 })

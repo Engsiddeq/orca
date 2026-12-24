@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { nativeChatCommandRow } from './native-chat-command-row'
+import { nativeChatToolOutputText } from './native-chat-tool-output'
+import { unwrapPowerShellCommand } from './native-chat-tool-preview-prefix'
 import { nativeChatLoneRunCommand } from './native-chat-tool-run-sentence'
 
 const words = (input: unknown, name = 'Bash') => nativeChatCommandRow(name, input)?.text
@@ -78,6 +80,28 @@ describe('nativeChatCommandRow', () => {
     )
   })
 
+  it('unwraps Windows PowerShell commands and preserves command detail for disclosure', () => {
+    const psCommand =
+      String.raw`"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command 'cd C:\repo; npm test'`
+    expect(nativeChatCommandRow('shell', { command: psCommand })).toEqual({
+      text: 'npm test',
+      described: false,
+      command: psCommand,
+      detail: psCommand
+    })
+
+    const withDescription = {
+      command: 'powershell.exe -NoProfile -Command "npm test"',
+      description: 'Run unit test suite'
+    }
+    expect(nativeChatCommandRow('shell', withDescription)).toEqual({
+      text: 'Run unit test suite',
+      described: true,
+      command: withDescription.command,
+      detail: withDescription.command
+    })
+  })
+
   it('bounds a huge command or description without splitting a character', () => {
     expect(words({ command: 'x'.repeat(100_000) })).toBe(`${'x'.repeat(400)}…`)
     expect(words({ command: 'ls', description: `${'a'.repeat(399)}😀 end` })).toBe(
@@ -87,6 +111,50 @@ describe('nativeChatCommandRow', () => {
 
   it('has no row without a command', () => {
     expect(nativeChatCommandRow('Bash', { command: ' ', description: 'Build' })).toBeNull()
+  })
+})
+
+describe('unwrapPowerShellCommand', () => {
+  it('strips PowerShell wrappers on Windows with various flags', () => {
+    expect(unwrapPowerShellCommand("powershell.exe -NoProfile -Command 'git status'")).toBe(
+      'git status'
+    )
+    expect(
+      unwrapPowerShellCommand(
+        "powershell.exe -NoLogo -NoProfile -NonInteractive -Command 'npm test'"
+      )
+    ).toBe('npm test')
+    expect(unwrapPowerShellCommand('pwsh.exe -Command "Get-ChildItem"')).toBe('Get-ChildItem')
+    expect(unwrapPowerShellCommand("powershell.exe -c 'echo hello'")).toBe('echo hello')
+  })
+
+  it('handles absolute Windows paths with quotes', () => {
+    const winPs =
+      String.raw`"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command 'pnpm run tc'`
+    expect(unwrapPowerShellCommand(winPs)).toBe('pnpm run tc')
+
+    const pwsh7 = String.raw`'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile -c "pnpm test"`
+    expect(unwrapPowerShellCommand(pwsh7)).toBe('pnpm test')
+  })
+
+  it('keeps raw command when it is not a standalone wrapped script', () => {
+    expect(unwrapPowerShellCommand("powershell.exe -NoProfile -Command 'git status' | more")).toBe(
+      "powershell.exe -NoProfile -Command 'git status' | more"
+    )
+    expect(unwrapPowerShellCommand('pwsh -File task.ps1')).toBe('pwsh -File task.ps1')
+    expect(unwrapPowerShellCommand('pwsh -Command -')).toBe('pwsh -Command -')
+    expect(unwrapPowerShellCommand(String.raw`pwsh -Command .\scripts\build.ps1`)).toBe(
+      String.raw`pwsh -Command .\scripts\build.ps1`
+    )
+  })
+})
+
+describe('nativeChatToolOutputText', () => {
+  it('strips ANSI color and control escape sequences from tool output', () => {
+    const raw =
+      '\u001b[31mFAIL\u001b[39m \u001b[1msrc/app.test.ts\u001b[22m\n\u001b[32mPASS\u001b[39m'
+    expect(nativeChatToolOutputText(raw)).toBe('FAIL src/app.test.ts\nPASS')
+    expect(nativeChatToolOutputText('clean text without ansi')).toBe('clean text without ansi')
   })
 })
 

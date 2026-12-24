@@ -165,3 +165,6 @@ ci-shards/
 /.build/windows-native-benchmark/
 
 .local/static-analysis-research/
+
+dist-gemini/
+dist-*/

@@ -10,6 +10,7 @@ import {
   resolveAcpLaunchCommandAsync
 } from './acp-launch-command'
 import { ANTIGRAVITY_LAUNCH_SPEC } from '../../antigravity/antigravity-acp-launch-spec'
+import { GEMINI_ACP_DIALECT } from '../acp-dialects/gemini-dialect'
 import { acpLaunchSpecFor } from './acp-launch-registry'
 import { prepareAcpLaunch } from './acp-structured-launch-preparation'
 
@@ -226,6 +227,41 @@ describe('OpenCode Command override resolution', () => {
       ]) {
         expect(resolved.command).toBe(program)
         expect([...resolved.prefixArgs, ...args]).toEqual(['--print-logs', 'acp'])
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('Gemini Command override resolution', () => {
+  it('registers GEMINI_LAUNCH_SPEC cleanly and resolves launch command with default args and command override', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'acp-gemini-override-'))
+    try {
+      const spec = acpLaunchSpecFor('gemini')
+      expect(spec).not.toBeNull()
+      expect(spec?.agent).toBe('gemini')
+      expect(spec?.dialect).toBe(GEMINI_ACP_DIALECT)
+
+      const program = join(dir, process.platform === 'win32' ? 'gemini.cmd' : 'gemini')
+      writeFileSync(program, process.platform === 'win32' ? '@echo off\r\n' : '#!/bin/sh\n')
+      chmodSync(program, 0o755)
+
+      const env = { HOME: dir, USERPROFILE: dir, PATH: join(dir, 'empty-bin') }
+      const settings = { agentCmdOverrides: { gemini: `"${program}"` } }
+      const options = { commandSettings: settings, dataDirectory: null }
+      const args = spec!.args({ fullAccess: false, pluginDirs: [] })
+
+      for (const resolved of [
+        resolveAcpLaunchCommand(spec!, env, options),
+        await resolveAcpLaunchCommandAsync(spec!, env, options)
+      ]) {
+        expect(resolved.command).toBe(program)
+        expect([...resolved.prefixArgs, ...args]).toEqual([
+          '--acp',
+          '--approval-mode',
+          'default'
+        ])
       }
     } finally {
       rmSync(dir, { recursive: true, force: true })
