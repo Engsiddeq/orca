@@ -48,7 +48,7 @@ const TokenRefreshResponseSchema = lazyZodSchema(() =>
 )
 
 const LoadCodeAssistResponseSchema = lazyZodSchema(() =>
-  z.object({ cloudaicompanionProject: z.string() })
+  z.object({ cloudaicompanionProject: z.string().optional().catch(undefined) }).catch({})
 )
 
 export async function readAuthJson(): Promise<AuthJson | null> {
@@ -146,7 +146,10 @@ export async function refreshAccessToken(
   }
 }
 
-export async function loadProjectId(accessToken: string, signal?: AbortSignal): Promise<string> {
+export async function loadProjectId(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<string | undefined> {
   const res = await getMainHttpClient().fetch(LOAD_CODE_ASSIST_URL, {
     method: 'POST',
     headers: {
@@ -162,10 +165,7 @@ export async function loadProjectId(accessToken: string, signal?: AbortSignal): 
   }
 
   const data = LoadCodeAssistResponseSchema.safeParse(await res.json())
-  if (!data.success) {
-    throw new Error('Gemini project ID not found in API response')
-  }
-  return data.data.cloudaicompanionProject
+  return data.data?.cloudaicompanionProject ?? undefined
 }
 
 // A plain refresh token lets both credential-file formats share bundle extraction.

@@ -16,6 +16,7 @@ import {
   buildStatusBarUsageSettings,
   getVisibleUsageProvider,
   isAnyUsageProviderFetching,
+  isProviderConfigured,
   isUsageEmptyState
 } from './status-bar-provider-visibility'
 import {
@@ -126,7 +127,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const visibleZcode = getVisibleUsageProvider('zcode', rateLimits.zcode, usageSettings)
   const visibleMuse = getVisibleUsageProvider('muse', rateLimits.muse, usageSettings)
   const showCliProvider = (
-    id: 'claude' | 'codex' | 'gemini' | 'kimi' | 'grok' | 'muse',
+    id: 'claude' | 'codex' | 'kimi' | 'grok' | 'muse',
     visible: ProviderRateLimits | null
   ): boolean =>
     visible !== null &&
@@ -134,7 +135,10 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     isStatusBarItemAvailable(id, detectedAgentIds)
   const showClaude = showCliProvider('claude', visibleClaude)
   const showCodex = showCliProvider('codex', visibleCodex)
-  const showGemini = showCliProvider('gemini', visibleGemini)
+  const showGemini =
+    visibleGemini !== null &&
+    statusBarItems.includes('gemini') &&
+    (isProviderConfigured(rateLimits.gemini) || isStatusBarItemAvailable('gemini', detectedAgentIds))
   const showKimi = showCliProvider('kimi', visibleKimi)
   const showAntigravity =
     visibleAntigravity !== null &&
@@ -168,7 +172,6 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     [
       showClaude ? visibleClaude : null,
       showCodex ? visibleCodex : null,
-      showGemini ? visibleGemini : null,
       showAntigravity ? visibleAntigravity : null,
       credentialUsage('opencode-go', rateLimits.opencodeGo),
       showKimi ? visibleKimi : null,
@@ -176,6 +179,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
       showGrok ? visibleGrok : null,
       credentialUsage('cursor', rateLimits.cursor),
       credentialUsage('copilot', rateLimits.copilot),
+      showGemini ? visibleGemini : null,
       showZcode ? visibleZcode : null,
       showMuse ? visibleMuse : null,
       credentialUsage('deepseek', rateLimits.deepseek),

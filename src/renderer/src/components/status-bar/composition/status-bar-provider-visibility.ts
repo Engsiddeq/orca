@@ -115,7 +115,7 @@ export function hasUsageProviderSettingsForProvider(
     return (settings.codexManagedAccounts?.length ?? 0) > 0
   }
   if (providerId === 'gemini') {
-    return settings.geminiCliOAuthEnabled === true
+    return settings.geminiCliOAuthEnabled !== false
   }
   if (providerId === 'opencode-go') {
     return (

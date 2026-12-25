@@ -67,11 +67,7 @@ export function resolveProviderUsagePolicy(
     case 'copilot':
       return isTuiAgentEnabled('copilot', disabled) || usageSurfaceShown ? 'enabled' : 'disabled'
     case 'gemini':
-      return settings.geminiCliOAuthEnabled === true &&
-        isTuiAgentEnabled('gemini', disabled) &&
-        usageSurfaceShown
-        ? 'enabled'
-        : 'disabled'
+      return isTuiAgentEnabled('gemini', disabled) || usageSurfaceShown ? 'enabled' : 'disabled'
     case 'muse':
       return isTuiAgentEnabled('muse', disabled) && usageSurfaceShown ? 'enabled' : 'disabled'
     case 'mistral-vibe':

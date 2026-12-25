@@ -57,14 +57,14 @@ function geminiError(err: unknown, failureKind?: UsageRateLimitFailureKind): Pro
 
 async function fetchQuota(
   accessToken: string,
-  projectId: string,
+  projectId: string | undefined,
   signal: AbortSignal | undefined
 ): Promise<ProviderRateLimits> {
   try {
     const res = await getMainHttpClient().fetch(RETRIEVE_QUOTA_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify({ project: projectId }),
+      body: projectId ? JSON.stringify({ project: projectId }) : '{}',
       signal: requestSignal(signal)
     })
     if (!res.ok) {
@@ -102,17 +102,6 @@ function tokenRefreshFailed(): ProviderRateLimits {
     weekly: null,
     updatedAt: Date.now(),
     error: 'Token refresh failed',
-    status: 'error'
-  }
-}
-
-function projectIdNotFound(): ProviderRateLimits {
-  return {
-    provider: 'gemini',
-    session: null,
-    weekly: null,
-    updatedAt: Date.now(),
-    error: 'Gemini project ID not found',
     status: 'error'
   }
 }
@@ -162,11 +151,9 @@ async function fetchViaAuthJson(
     }
   }
   const fallbackProjectId =
-    (auth.refresh || '').split('|')[1] || (auth.refresh || '').split('|')[2] || ''
-  const projectId = await loadProjectId(accessToken, signal).catch(() => fallbackProjectId)
-  if (!projectId) {
-    return projectIdNotFound()
-  }
+    (auth.refresh || '').split('|')[1] || (auth.refresh || '').split('|')[2] || undefined
+  const projectId =
+    (await loadProjectId(accessToken, signal).catch(() => fallbackProjectId)) || undefined
   const result = await fetchQuota(accessToken, projectId, signal)
   if (result.status !== 'error' || !result.error?.includes('401') || signal?.aborted) {
     return result
@@ -175,7 +162,8 @@ async function fetchViaAuthJson(
   if (!retried) {
     return result
   }
-  const retryProjectId = await loadProjectId(retried, signal).catch(() => projectId)
+  const retryProjectId =
+    (await loadProjectId(retried, signal).catch(() => projectId)) || undefined
   return fetchQuota(retried, retryProjectId, signal)
 }
 
@@ -210,10 +198,7 @@ async function fetchViaOauthCreds(
       return tokenRefreshFailed()
     }
   }
-  const projectId = await loadProjectId(accessToken, signal).catch(() => '')
-  if (!projectId) {
-    return projectIdNotFound()
-  }
+  const projectId = (await loadProjectId(accessToken, signal).catch(() => undefined)) || undefined
   const result = await fetchQuota(accessToken, projectId, signal)
   if (result.status !== 'error' || !result.error?.includes('401') || signal?.aborted) {
     return result
@@ -222,16 +207,17 @@ async function fetchViaOauthCreds(
   if (!retried) {
     return result
   }
-  const retryProjectId = await loadProjectId(retried, signal).catch(() => '')
-  return retryProjectId ? fetchQuota(retried, retryProjectId, signal) : result
+  const retryProjectId = (await loadProjectId(retried, signal).catch(() => projectId)) || undefined
+  return fetchQuota(retried, retryProjectId, signal)
 }
 
 export async function fetchGeminiRateLimits(
   geminiCliOAuthEnabled = false,
   signal?: AbortSignal
 ): Promise<ProviderRateLimits> {
-  if (!geminiCliOAuthEnabled) {
-    // OAuth sources include other apps' macOS folders; background polling requires user opt-in.
+  const snapshot = await readGeminiCredentials().catch(() => null)
+  const hasLocalCreds = snapshot !== null
+  if (!geminiCliOAuthEnabled && !hasLocalCreds) {
     return {
       provider: 'gemini',
       session: null,
@@ -245,9 +231,8 @@ export async function fetchGeminiRateLimits(
   try {
     const authJson = await readAuthJson()
     if (authJson?.google?.type === 'oauth') {
-      return await fetchViaAuthJson(authJson.google, geminiCliOAuthEnabled, signal)
+      return await fetchViaAuthJson(authJson.google, geminiCliOAuthEnabled || hasLocalCreds, signal)
     }
-    const snapshot = await readGeminiCredentials()
     if (!snapshot) {
       return {
         provider: 'gemini',
@@ -258,7 +243,7 @@ export async function fetchGeminiRateLimits(
         status: 'unavailable'
       }
     }
-    return await fetchViaOauthCreds(snapshot, geminiCliOAuthEnabled, signal)
+    return await fetchViaOauthCreds(snapshot, geminiCliOAuthEnabled || hasLocalCreds, signal)
   } catch (err) {
     return geminiError(err)
   }
